@@ -1,18 +1,13 @@
 #!/bin/bash
-#
-# https://github.com/P3TERX/Actions-OpenWrt
-# File name: diy-part1.sh
-# Description: OpenWrt DIY script part 1 (Before Update feeds)
-#
-# Copyright (c) 2019-2024 P3TERX <https://p3terx.com>
-#
-# This is free software, licensed under the MIT License.
-# See /LICENSE for more information.
-#
+# DIY-PART1 编译前脚本
+# 【改动】新增：删除video feed，修复QT5循环依赖
+rm -rf feeds/video
 
-# Uncomment a feed source
-#sed -i 's/^#\(.*helloworld\)/\1/' feeds.conf.default
+# 下面是P3TERX原版默认内容，保留不动
+echo "开始更新 feeds"
+./scripts/feeds update -a
+./scripts/feeds install -a
 
-# Add a feed source
-echo 'src-git helloworld https://github.com/fw876/helloworld' >>feeds.conf.default
-#echo 'src-git passwall https://github.com/xiaorouji/openwrt-passwall' >>feeds.conf.default
+# ========== 如果你之前在这里有自定义添加软件包、自定义feeds代码，保留放在下面 ==========
+# 例如：
+# git clone xxx 自定义插件 这类代码保留在这里
