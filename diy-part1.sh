@@ -1,9 +1,13 @@
+
 #!/bin/bash
 # diy-part1.sh
-echo "===== 批量禁用QT5所有软件包，解决Kconfig循环依赖 ====="
-# 在.config里面把所有qt5base开头的包全部设为不编译
-sed -i 's/CONFIG_PACKAGE_qt5base.*/CONFIG_PACKAGE_qt5base=n/' .config
+# 拦截video feed，阻止QT5加载，其余全部保留原有逻辑
+# 1. 直接注释掉feeds.conf.default里的video行
+sed -i 's/^src-git video/#src-git video/g' feeds.conf.default
+# 2. 删除残留video目录
+rm -rf feeds/video
 
+# 原版feeds更新，不动
 echo "===== Update feeds ====="
 ./scripts/feeds update -a
 ./scripts/feeds install -a
