@@ -1,51 +1,82 @@
+#=================================================
+# P3TERX/Actions-OpenWrt
+# Description: Build OpenWrt using GitHub Actions
+# Author: P3TERX
+# Blog: https://p3terx.com
+#=================================================
+
 name: OpenWrt Builder
 
 on:
+  repository_dispatch:
   workflow_dispatch:
+    inputs:
+      ssh:
+        description: 'SSH connection to Actions'
+        required: false
+        default: 'false'
 
 env:
+  REPO_URL: https://github.com/openwrt/openwrt
+  REPO_BRANCH: openwrt-22.03
+  CONFIG_FILE: .config
+  DIY_P1_SH: diy-part1.sh
+  DIY_P2_SH: diy-part2.sh
   TZ: Asia/Shanghai
-  OPENWRT_TARGET: ath79
-  OPENWRT_SUBTARGET: generic
-  OPENWRT_PROFILE: tp-link_tl-wr710n-v1
+  UPLOAD_FIRMWARE: true
+  UPLOAD_BIN_DIR: false
+  UPLOAD_COWTRANSFER: false
+  UPLOAD_WETRANSFER: false
+  UPLOAD_RELEASE: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@main
 
-      - name: Install build dependencies
+      - name: Initialization environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt update
-          sudo apt install -y build-essential libncurses-dev gawk flex bison git gettext libssl-dev python3 python3-pip unzip wget curl rsync
+          sudo apt-get update
+          sudo apt-get -y install build-essential libncurses-dev gawk flex bison openssl libssl-dev dkms libelf-dev libudev-dev libpci-dev libiberty-dev autoconf automake curl wget git cpio unzip rsync python3 python3-pip
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo -E apt-get clean
 
-      - name: Fetch OpenWrt source code
+      - name: Clone source code
         run: |
-          git clone https://git.openwrt.org/openwrt/openwrt.git openwrt
+          git clone $REPO_URL openwrt
           cd openwrt
-          git checkout main
-          git pull
+          git checkout $REPO_BRANCH
 
-      - name: Copy config and files
-        run: |
-          cp .config openwrt/.config
-          if [ -d files ]; then cp -r files openwrt/; fi
-
-      - name: Update & Install feeds
+      - name: Load custom feeds
         run: |
           cd openwrt
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          [ -e $GITHUB_WORKSPACE/$DIY_P1_SH ] && chmod +x $GITHUB_WORKSPACE/$DIY_P1_SH && $GITHUB_WORKSPACE/$DIY_P1_SH
+
+      - name: Load configuration
+        run: |
+          cd openwrt
+          [ -e $GITHUB_WORKSPACE/$CONFIG_FILE ] && cp $GITHUB_WORKSPACE/$CONFIG_FILE .config
+          make defconfig
+
+      - name: SSH connection to Actions
+        uses: P3TERX/ssh2actions@main
+        if: github.event.inputs.ssh == 'true' || github.event_name == 'repository_dispatch'
+        env:
+          SSH_PASSWORD: ${{ github.event.inputs.ssh }}
 
       - name: Compile firmware
         run: |
           cd openwrt
-          make -j$(nproc)
+          make -j$(nproc) V=s
+          [ -e $GITHUB_WORKSPACE/$DIY_P2_SH ] && chmod +x $GITHUB_WORKSPACE/$DIY_P2_SH && $GITHUB_WORKSPACE/$DIY_P2_SH
 
-      - name: Upload firmware to Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload firmware
+        uses: actions/upload-artifact@main
+        if: env.UPLOAD_FIRMWARE == 'true'
         with:
-          name: openwrt-wr710n-v1-firmware
-          path: openwrt/bin/targets/ath79/generic/
+          name: OpenWrt-Firmware
+          path: openwrt/bin/targets
