@@ -18,3 +18,7 @@
 
 # Modify hostname
 #sed -i 's/OpenWrt/P3TERX-Router/g' package/base-files/files/bin/config_generate
+# 给自定义脚本增加执行权限
+chmod +x files/etc/rc.local
+chmod +x files/etc/firewall.user
+chmod +x files/etc/init.d/cam_autort
