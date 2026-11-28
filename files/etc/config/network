@@ -1,0 +1,34 @@
+config interface 'lan_cam'
+        option ifname 'eth0.1'
+        option proto 'static'
+        option ipaddr '192.168.1.1'
+        option netmask '255.255.255.0'
+
+config interface 'wifi_ap'
+        option ifname ''
+        option proto 'static'
+        option ipaddr '192.168.2.1'
+        option netmask '255.255.255.0'
+
+config zone
+        option name 'lan_cam_zone'
+        option network 'lan_cam'
+        option input 'ACCEPT'
+        option output 'ACCEPT'
+        option forward 'ACCEPT'
+
+config zone
+        option name 'wifi_ap_zone'
+        option network 'wifi_ap'
+        option input 'ACCEPT'
+        option output 'ACCEPT'
+        option forward 'ACCEPT'
+
+#两个区域互相允许转发
+config forwarding
+        option src 'lan_cam_zone'
+        option dest 'wifi_ap_zone'
+
+config forwarding
+        option src 'wifi_ap_zone'
+        option dest 'lan_cam_zone'

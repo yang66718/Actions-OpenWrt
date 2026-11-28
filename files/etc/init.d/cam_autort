@@ -1,0 +1,30 @@
+#!/bin/sh /etc/rc.common
+# 自动扫描lan_cam，识别摄像头网段，自动添加静态路由
+START=99
+STOP=10
+
+start() {
+    sleep 5
+    scan_loop &
+}
+
+scan_loop() {
+    while true; do
+        #arp扫描eth0.1接口
+        arp-scan -I eth0.1 --localnet 2>/dev/null | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}' | awk '{print $1}' > /tmp/cam_ip.txt
+        while read ip; do
+            [ -z "$ip" ] && continue
+            net_prefix=$(echo "$ip" | cut -d'.' -f1-3)
+            net_subnet="${net_prefix}.0/24"
+            #不存在路由才添加
+            if ! ip route | grep -q "$net_subnet";then
+                ip route add "$net_subnet" via 192.168.1.1 dev eth0.1
+            fi
+        done < /tmp/cam_ip.txt
+        sleep 30
+    done
+}
+
+stop() {
+    killall arp-scan 2>/dev/null
+}

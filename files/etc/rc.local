@@ -1,0 +1,8 @@
+#!/bin/sh
+sleep 8
+chmod +x /root/auto-camera-subnet.sh
+chmod +x /etc/init.d/camroute
+/etc/init.d/camroute enable
+/etc/init.d/camroute start
+
+exit 0
