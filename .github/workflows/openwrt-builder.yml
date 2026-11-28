@@ -71,7 +71,7 @@ jobs:
       - name: Compile firmware
         run: |
           cd openwrt
-          make -j$(nproc) V=s
+          make -j1 V=s
           [ -e $GITHUB_WORKSPACE/$DIY_P2_SH ] && chmod +x $GITHUB_WORKSPACE/$DIY_P2_SH && $GITHUB_WORKSPACE/$DIY_P2_SH
 
       - name: Upload firmware
