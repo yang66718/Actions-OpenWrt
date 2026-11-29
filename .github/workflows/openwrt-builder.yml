@@ -1,6 +1,6 @@
 #=============================================================
-# P3TERX Actions-OpenWrt 精简版
-# 版本：OpenWrt 22.03 稳定分支
+# P3TERX Actions-OpenWrt 精简修复版
+# OpenWrt 22.03 官方稳定分支
 # 适配WR710N 8M+64M，跨网段ONVIF摄像头自动路由
 # 不会修改bootloader/Breed分区
 #=============================================================
@@ -52,15 +52,23 @@ jobs:
 
       - name: 加载自定义feeds
         run: |
-          [ -e ${{ env.FEEDS_CONF }} ] && cp ${{ env.FEEDS_CONF }} openwrt/feeds.conf.default
+          if [ -e ${{ env.FEEDS_CONF }} ]; then
+            cp ${{ env.FEEDS_CONF }} openwrt/feeds.conf.default
+          fi
 
       - name: 加载.config配置文件
         run: |
-          [ -e ${{ env.CONFIG_FILE }} ] && cp ${{ env.CONFIG_FILE }} openwrt/.config
+          if [ -e ${{ env.CONFIG_FILE }} ]; then
+            cp ${{ env.CONFIG_FILE }} openwrt/.config
+          fi
 
       - name: 执行diy-part1.sh
         run: |
-          [ -e ${{ env.DIY_P1_SH }} ] && chmod +x ${{ env.DIY_P1_SH }} && cd openwrt && ../${{ env.DIY_P1_SH }}
+          if [ -e ${{ env.DIY_P1_SH }} ]; then
+            chmod +x ${{ env.DIY_P1_SH }}
+            cd openwrt
+            ../${{ env.DIY_P1_SH }}
+          fi
 
       - name: 更新feeds
         run: |
@@ -70,7 +78,11 @@ jobs:
 
       - name: 执行diy-part2.sh
         run: |
-          [ -e ${{ env.DIY_P2_SH }} ] && chmod +x ${{ env.DIY_P2_SH }} && cd openwrt && ../${{ env.DIY_P2_SH }}
+          if [ -e ${{ env.DIY_P2_SH }} ]; then
+            chmod +x ${{ env.DIY_P2_SH }}
+            cd openwrt
+            ../${{ env.DIY_P2_SH }}
+          fi
 
       # 核心：修复Windows上传丢失脚本执行权限
       - name: 修复autoroute脚本权限
