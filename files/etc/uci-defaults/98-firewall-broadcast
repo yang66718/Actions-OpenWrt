@@ -1,0 +1,23 @@
+#!/bin/sh
+# 防火墙放行所有流量，开启ONVIF WS-Discovery UDP3702组播转发
+uci set firewall.@defaults[0].input='ACCEPT'
+uci set firewall.@defaults[0].output='ACCEPT'
+uci set firewall.@defaults[0].forward='ACCEPT'
+
+#开启IP转发
+if [ -e /proc/sys/net/ipv4/ip_forward ];then
+    echo "1" > /proc/sys/net/ipv4/ip_forward
+fi
+#开启组播转发
+if [ -e /proc/sys/net/ipv4/ip_mr_forward ];then
+    echo "1" > /proc/sys/net/ipv4/ip_mr_forward
+fi
+
+#关闭桥接组播snooping，防止ONVIF组播包被拦截
+if [ -e /sys/devices/virtual/net/br-lan/bridge/multicast_snooping ];then
+    echo 0 > /sys/devices/virtual/net/br-lan/bridge/multicast_snooping
+fi
+
+uci commit firewall
+/etc/init.d/firewall reload
+exit 0

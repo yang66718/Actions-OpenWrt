@@ -1,0 +1,77 @@
+#!/bin/sh /etc/rc.common
+START=99
+STOP=10
+
+SCAN_INTERVAL=15
+#海康、大华、宇视、TP-LINK、工业IPC默认网段
+SCAN_SUBNETS="192.168.1 192.168.0 10.0.0 10.1.0 172.16.0"
+#记录轮换扫描下标
+CUR_INDEX=0
+
+scan_and_add_route() {
+    local lan_ip
+    local lan_if
+    local lan_net
+    lan_ip=$(uci get network.lan.ipaddr 2>/dev/null)
+    [ -z "$lan_ip" ] && return
+    lan_if=$(uci get network.lan.ifname 2>/dev/null)
+    [ -z "$lan_if" ] && return
+    lan_net="${lan_ip%.*}.0/24"
+
+    #取出本轮要扫描的网段前缀
+    subnet_list=($SCAN_SUBNETS)
+    total_subnet=${#subnet_list[@]}
+    prefix=${subnet_list[$CUR_INDEX]}
+    target_net="${prefix}.0/24"
+
+    #精确判断路由是否存在，存在就跳过扫描
+    if ip route | grep -E "^${target_net} " >/dev/null;then
+        CUR_INDEX=$(( (CUR_INDEX + 1) % total_subnet ))
+        return
+    fi
+
+    #慢速逐个IP探测
+    for host in $(seq 2 254);do
+        ping -W1 -c1 "$prefix.$host" >/dev/null 2>&1
+        sleep 1
+    done
+    #切换到下一个网段，下一轮扫描
+    CUR_INDEX=$(( (CUR_INDEX + 1) % total_subnet ))
+
+    #读取arp表，添加新网段静态路由
+    while read ip; do
+        [ -z "$ip" ] && continue
+        echo "$ip" | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$" >/dev/null || continue
+        ip_net="${ip%.*}.0/24"
+        [ "$ip_net" = "$lan_net" ] && continue
+
+        if ! ip route | grep -E "^${ip_net} " >/dev/null; then
+            ip route add "$ip_net" dev "$lan_if"
+            uci add network.route
+            uci set network.@route[-1].target="$ip_net"
+            uci set network.@route[-1].interface='lan'
+            uci commit network
+            logger -t autoroute "新增网段路由: $ip_net"
+        fi
+    done < <(arp | awk '$1 !~ /^[[:space:]]*$/ {print $1}')
+}
+
+start() {
+    logger -t autoroute "autoroute 服务启动"
+    CUR_INDEX=0
+    while true; do
+        scan_and_add_route
+        sleep $SCAN_INTERVAL
+    done &
+    PID=$!
+    echo $PID > /var/run/autoroute.pid
+}
+
+stop() {
+    logger -t autoroute "autoroute 服务停止"
+    if [ -f "/var/run/autoroute.pid" ]; then
+        PID=$(cat /var/run/autoroute.pid)
+        kill "$PID" 2>/dev/null
+        rm -f /var/run/autoroute.pid
+    fi
+}
